@@ -1,10 +1,26 @@
 terraform {
-  required_version = ">= 1.0.0"
 
+  /* 
+    Updated to use Terraform 1.14 as it is the latest stable version. 
+    
+    1.14.5 (released 11 February 2026)
+
+    Older version 1.0.x ended security updates in November 2021, 
+    so it's important to use a more recent version to ensure we have the latest features and security patches. 
+  
+  */
+  required_version = "~> 1.14.0"
+
+  /*
+    Updated AWS provider to version 6.32 (latest stable as of Feb 2026).
+
+    Previously the repository pinned `hashicorp/aws` at "~> 4.0". I upgraded the provider
+    to the 6.x series to pick up security fixes and newer resource support.
+  */
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 4.0"
+      version = "~> 6.32"
     }
   }
 
