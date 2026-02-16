@@ -18,16 +18,13 @@ resource "aws_security_group" "database" {
     from_port   = 5432
     to_port     = 5432
     protocol    = "tcp"
-    cidr_blocks = [data.aws_vpc.main.cidr_block]
+    # Only ECS tasks can access the database
+    security_groups = [aws_security_group.app.id] 
   }
 
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
+  # Removed the egress rule to restrict outbound traffic from the database
+  # Typically, databases don't need to initiate outbound connections, and this reduces the attack surface. 
+  
   tags = {
     Name = "ml-classifier-database"
   }
@@ -41,11 +38,9 @@ resource "aws_db_instance" "main" {
   engine         = "postgres"
   engine_version = "16.12"
 
-  # t3.medium is sufficient for typical async workload
-  # async job with fixed 3-task replica count and low query complexity
-  instance_class = "db.t3.medium"
+  instance_class = var.db_instance_class
 
-  allocated_storage     = 100
+  allocated_storage     = var.db_allocated_storage
   max_allocated_storage = 500
 
   # gp2 considered legacy, gp3 offers better performance and 20% cheaper
@@ -59,7 +54,7 @@ resource "aws_db_instance" "main" {
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.database.id]
 
-  multi_az = false
+  multi_az = var.multi_az
 
   # No need to expose it publicly, it will be accessed from the app running in the same VPC
   publicly_accessible = false
@@ -81,6 +76,11 @@ resource "aws_db_instance" "main" {
   # Automation: This tells Terraform to use RDS Blue/Green Deployment
   blue_green_update {
     enabled = true
+  }
+
+  # Large DB migrations can sometimes exceed Terraform's default 20-minute limit
+  timeouts {
+    update = "2h"
   }
 
   # Necessary for major version jumps (13 -> 16)

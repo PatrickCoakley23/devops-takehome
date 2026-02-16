@@ -66,23 +66,57 @@ data "aws_subnets" "public" {
   }
 }
 
-resource "aws_security_group" "app" {
-  name        = "ml-classifier-app"
-  description = "Security group for ML classifier service"
+# Security group for the Load Balancer which is public-facing
+resource "aws_security_group" "alb" {
+  name        = "ml-classifier-alb-sg"
+  description = "Security group to allow public HTTP access to the ALB"
   vpc_id      = data.aws_vpc.main.id
 
   ingress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"] # Allow HTTP from anywhere
   }
 
   egress {
     from_port   = 0
     to_port     = 0
     protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"] # Allow all outbound traffic
+  }
+}
+
+#Security Group for the ECS App (Private)
+resource "aws_security_group" "app" {
+  name        = "ml-classifier-app-sg"
+  description = "Security group to allow only traffic from the ALB to the ECS tasks"
+  vpc_id      = data.aws_vpc.main.id
+
+  ingress {
+    from_port       = 8080
+    to_port         = 8080
+    protocol        = "tcp"
+    # Only allow traffic if it comes from the ALB's Security Group
+    security_groups = [aws_security_group.alb.id] 
+  }
+
+  egress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
+    description = "HTTPS to AWS services (S3, ECR, CloudWatch, etc)"
+    # 443 Required for the AWS APIs (S3 for images, ECR for the image, CloudWatch for logs
+  }
+
+  egress {
+    from_port       = 5432
+    to_port         = 5432
+    protocol        = "tcp"
+    security_groups = [aws_security_group.database.id]
+    description     = "PostgreSQL to RDS database"
+    #Traffic to RDS Database via port 5432
   }
 
   tags = {
@@ -95,7 +129,7 @@ resource "aws_lb" "main" {
   name               = "ml-classifier-alb"
   internal           = false
   load_balancer_type = "application"
-  security_groups    = [aws_security_group.app.id]
+  security_groups    = [aws_security_group.alb.id]
   subnets            = data.aws_subnets.public.ids
 
   tags = {

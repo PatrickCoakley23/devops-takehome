@@ -22,8 +22,13 @@ resource "aws_ecs_task_definition" "app" {
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
 
-  cpu    = "4096"  # 4 vCPU
-  memory = "16384" # 16 GB
+/*
+  Substantial reduction from 4vCPU/16GB to 2vCPU/4GB.
+  This cuts memory costs by 75% while providing a 4GB RAM ceiling, 
+  which is more than sufficient for most CPU-based ML model weights and image processing buffers.
+*/
+  cpu    = "2048"  # 2 vCPU
+  memory = "4096" # 4 GB
 
   execution_role_arn = aws_iam_role.ecs_task_execution.arn
   task_role_arn      = aws_iam_role.ecs_task.arn
