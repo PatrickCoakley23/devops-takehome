@@ -37,14 +37,19 @@ resource "aws_security_group" "database" {
 resource "aws_db_instance" "main" {
   identifier = "ml-classifier-db"
 
+  # Upgrade to stay ahead of EOL and avoid Extended Support fees
   engine         = "postgres"
-  engine_version = "13.7"
+  engine_version = "16.12"
 
-  instance_class = "db.r5.2xlarge"
+  # t3.medium is sufficient for typical async workload
+  # async job with fixed 3-task replica count and low query complexity
+  instance_class = "db.t3.medium"
 
   allocated_storage     = 100
   max_allocated_storage = 500
-  storage_type          = "gp2"
+
+  # gp2 considered legacy, gp3 offers better performance and 20% cheaper
+  storage_type          = "gp3"
   storage_encrypted     = true
 
   db_name  = var.db_name
@@ -56,17 +61,34 @@ resource "aws_db_instance" "main" {
 
   multi_az = false
 
-  publicly_accessible = true
+  # No need to expose it publicly, it will be accessed from the app running in the same VPC
+  publicly_accessible = false
 
-  deletion_protection = false
+  # Prevents accidental deletion of the database instance.
+  # set deletion_protection = false if you want to delete the database.
+  deletion_protection = true
 
-  backup_retention_period = 0
+  # Backups for recovery and point-in-time restore
+  # Also need backups to enable Blue/Green deployments with RDS
+  backup_retention_period = 7
   backup_window           = "03:00-04:00"
   maintenance_window      = "Mon:04:00-Mon:05:00"
 
-  skip_final_snapshot = true
+  # Creates a snapshot before deleting the database, ensuring data is not lost if the instance is accidentally deleted.
+  skip_final_snapshot = false
+  final_snapshot_identifier = "ml-classifier-db-final-snapshot"
 
-  performance_insights_enabled = false
+  # Automation: This tells Terraform to use RDS Blue/Green Deployment
+  blue_green_update {
+    enabled = true
+  }
+
+  # Necessary for major version jumps (13 -> 16)
+  allow_major_version_upgrade = true
+
+  # performance insights for monitoring and optimization
+  performance_insights_enabled = true
+  performance_insights_retention_period = 7
 
   tags = {
     Name = "ml-classifier-db"
