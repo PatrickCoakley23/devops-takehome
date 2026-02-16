@@ -64,16 +64,19 @@ resource "aws_ecs_task_definition" "app" {
           value = var.db_username
         },
         {
-          name  = "DB_PASSWORD"
-          value = var.db_password
-        },
-        {
           name  = "S3_BUCKET"
           value = aws_s3_bucket.images.id
         },
         {
           name  = "AWS_REGION"
           value = var.aws_region
+        }
+      ]
+
+      secrets = [
+        {
+          name      = "DB_PASSWORD"
+          valueFrom = aws_secretsmanager_secret.db_password.arn
         }
       ]
 

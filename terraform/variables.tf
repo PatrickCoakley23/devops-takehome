@@ -74,3 +74,9 @@ variable "multi_az" {
   type        = bool
   default     = false
 }
+
+variable "s3_force_destroy" {
+  description = "Allow bucket deletion even if it contains objects. Set to false for production."
+  type        = bool
+  default     = false 
+}

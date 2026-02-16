@@ -216,25 +216,51 @@ resource "aws_iam_role_policy" "ecs_task" {
     Version = "2012-10-17"
     Statement = [
       {
+        Sid    = "S3ObjectAccess"
         Effect = "Allow"
         Action = [
-          "s3:*"
+          "s3:GetObject",
+          "s3:PutObject",
+          "s3:DeleteObject"
         ]
-        Resource = "*"
+        # Previously this was "Resource": "*", which is too broad. We should scope it to the specific bucket and objects.
+        # Was able delete any bucket, modify any object, change policies
+        Resource = "${aws_s3_bucket.images.arn}/*"
       },
       {
+        Sid    = "S3BucketAccess"
         Effect = "Allow"
-        Action = [
-          "rds:*"
-        ]
-        Resource = "*"
+        Action = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.images.arn
       },
       {
+        Sid    = "SecretsAccess"
         Effect = "Allow"
-        Action = [
-          "secretsmanager:GetSecretValue"
-        ]
-        Resource = "*"
+        Action = ["secretsmanager:GetSecretValue"]
+        # Scoped to the specific DB secret only
+        # For the sake of this exercise, I am assuming the database password is stored in Secrets Manager with the name "db_password" and the ECS task needs to read it. 
+        Resource = [data.aws_secretsmanager_secret.db_password.arn] 
+      }
+      # [FIX] REMOVED rds:* 
+      # Apps connect via SQL (Port 5432), not the AWS API. 
+      # They do not need permissions to "DeleteDB" or "ModifyInstance".
+    ]
+  })
+}
+
+
+# New inline policy for Secrets Manager
+resource "aws_iam_role_policy" "ecs_execution_secrets" {
+  name = "ml-classifier-execution-secrets-policy"
+  role = aws_iam_role.ecs_task_execution.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = [aws_secretsmanager_secret.db_password.arn]
       }
     ]
   })

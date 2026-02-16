@@ -30,6 +30,42 @@ resource "aws_security_group" "database" {
   }
 }
 
+# Create the Secret container
+resource "aws_secretsmanager_secret" "db_password" {
+  name        = "${var.project_name}-db-password"
+  description = "RDS password for ml-classifier"
+}
+
+# Store the password from tfvars in the Secret
+resource "aws_secretsmanager_secret_version" "db_password" {
+  secret_id     = aws_secretsmanager_secret.db_password.id
+  secret_string = var.db_password
+}
+
+resource "aws_db_parameter_group" "postgres16" {
+  # name-prefix deals with issue of not being able to modify a parameter group that is already in use.  
+  name_prefix   = "ml-classifier-pg16-params"
+  family = "postgres16"
+
+  #Provides visibility into connection exhaustion
+  parameter {
+    name  = "log_connections"
+    value = "1"
+  }
+
+  parameter {
+    name  = "log_disconnections"
+    value = "1"
+  }
+
+  #  Logs only "Slow Queries" ( > 1 second )
+  # Avoids the performance impact of logging "all" statements.
+  parameter {
+    name  = "log_min_duration_statement"
+    value = "1000" 
+  }
+}
+
 # RDS PostgreSQL Instance
 resource "aws_db_instance" "main" {
   identifier = "ml-classifier-db"
@@ -37,6 +73,10 @@ resource "aws_db_instance" "main" {
   # Upgrade to stay ahead of EOL and avoid Extended Support fees
   engine         = "postgres"
   engine_version = "16.12"
+
+  # Link the new parameter group
+  # Prevents a common upgrade failure where a DB tries to start using an old Postgres 13 parameter group on a Postgres 16 engine
+  parameter_group_name = aws_db_parameter_group.postgres16.name
 
   instance_class = var.db_instance_class
 
@@ -85,6 +125,7 @@ resource "aws_db_instance" "main" {
 
   # Necessary for major version jumps (13 -> 16)
   allow_major_version_upgrade = true
+  auto_minor_version_upgrade  = true # Automated security patching
 
   # performance insights for monitoring and optimization
   performance_insights_enabled = true
