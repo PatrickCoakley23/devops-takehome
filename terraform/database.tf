@@ -14,20 +14,23 @@ resource "aws_security_group" "database" {
   description = "Security group for ML classifier database"
   vpc_id      = data.aws_vpc.main.id
 
-  ingress {
-    from_port   = 5432
-    to_port     = 5432
-    protocol    = "tcp"
-    # Only ECS tasks can access the database
-    security_groups = [aws_security_group.app.id] 
-  }
-
-  # Removed the egress rule to restrict outbound traffic from the database
-  # Typically, databases don't need to initiate outbound connections, and this reduces the attack surface. 
+  # Removed egress rule to restrict outbound traffic from the database
+  # Typically, databases don't need to initiate outbound connections, and this reduces the attack surface.
   
   tags = {
     Name = "ml-classifier-database"
   }
+}
+
+# Separate rule to allow app SG ingress to database (breaks circular dependency)
+resource "aws_security_group_rule" "database_from_app" {
+  type                     = "ingress"
+  from_port                = 5432
+  to_port                  = 5432
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.database.id
+  source_security_group_id = aws_security_group.app.id
+  description              = "PostgreSQL access from ECS tasks"
 }
 
 # Create the Secret container

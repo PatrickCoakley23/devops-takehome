@@ -110,18 +110,20 @@ resource "aws_security_group" "app" {
     # 443 Required for the AWS APIs (S3 for images, ECR for the image, CloudWatch for logs
   }
 
-  egress {
-    from_port       = 5432
-    to_port         = 5432
-    protocol        = "tcp"
-    security_groups = [aws_security_group.database.id]
-    description     = "PostgreSQL to RDS database"
-    #Traffic to RDS Database via port 5432
-  }
-
   tags = {
     Name = "ml-classifier-app"
   }
+}
+
+# Separate rule to allow app SG egress to database (breaks circular dependency)
+resource "aws_security_group_rule" "app_to_database" {
+  type                     = "egress"
+  from_port                = 5432
+  to_port                  = 5432
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.app.id
+  source_security_group_id = aws_security_group.database.id
+  description              = "PostgreSQL to RDS database"
 }
 
 # Application Load Balancer
@@ -239,7 +241,7 @@ resource "aws_iam_role_policy" "ecs_task" {
         Action = ["secretsmanager:GetSecretValue"]
         # Scoped to the specific DB secret only
         # For the sake of this exercise, I am assuming the database password is stored in Secrets Manager with the name "db_password" and the ECS task needs to read it. 
-        Resource = [data.aws_secretsmanager_secret.db_password.arn] 
+        Resource = [aws_secretsmanager_secret.db_password.arn] 
       }
       # [FIX] REMOVED rds:* 
       # Apps connect via SQL (Port 5432), not the AWS API. 
