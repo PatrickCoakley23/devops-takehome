@@ -1,6 +1,8 @@
 # Example terraform.tfvars file
 # Copy this to terraform.tfvars and fill in your values
 
+# Project Metadata
+
 aws_region         = "us-east-1"
 environment        = "production"
 project_name       = "ml-classifier"
@@ -8,7 +10,28 @@ ecr_repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/ml-classifier
 image_tag          = "v1.2.3"
 
 # Database credentials
-# WARNING: In production, use AWS Secrets Manager instead of plain text values
+# WARNING: In production, use AWS Secrets Manager.
+
 db_name     = "mlclassifier"
 db_username = "admin"
-db_password = "your-secure-password-here"
+db_password = "" # LEAVE BLANK HERE - Fill in your local terraform.tfvars
+# Moving from over-provisioned r5.2xlarge to cost-efficient t3.medium
+# t3.medium is sufficient for typical async workload
+db_instance_class = "db.t3.medium"
+db_allocated_storage = 100
+# Enables a synchronous standby in a different AZ
+multi_az = true
+
+
+# ECS Task Resources
+
+# Reduced from 4096/16384 to 2048/4096 (50% CPU / 75% RAM reduction)
+# Provides 2 vCPUs for parallel processing and 4GB for ML model weights.
+ecs_task_cpu    = "2048"
+ecs_task_memory = "4096"
+
+
+# S3 bucket settings
+
+# Set to false for production
+s3_force_destroy = false

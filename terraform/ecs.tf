@@ -22,8 +22,13 @@ resource "aws_ecs_task_definition" "app" {
   network_mode             = "awsvpc"
   requires_compatibilities = ["FARGATE"]
 
-  cpu    = "4096"  # 4 vCPU
-  memory = "16384" # 16 GB
+/*
+  Substantial reduction from 4vCPU/16GB to 2vCPU/4GB.
+  This cuts memory costs by 75% while providing a 4GB RAM ceiling, 
+  which is more than sufficient for most CPU-based ML model weights and image processing buffers.
+*/
+  cpu    = "2048"  # 2 vCPU
+  memory = "4096" # 4 GB
 
   execution_role_arn = aws_iam_role.ecs_task_execution.arn
   task_role_arn      = aws_iam_role.ecs_task.arn
@@ -59,16 +64,19 @@ resource "aws_ecs_task_definition" "app" {
           value = var.db_username
         },
         {
-          name  = "DB_PASSWORD"
-          value = var.db_password
-        },
-        {
           name  = "S3_BUCKET"
           value = aws_s3_bucket.images.id
         },
         {
           name  = "AWS_REGION"
           value = var.aws_region
+        }
+      ]
+
+      secrets = [
+        {
+          name      = "DB_PASSWORD"
+          valueFrom = aws_secretsmanager_secret.db_password.arn
         }
       ]
 

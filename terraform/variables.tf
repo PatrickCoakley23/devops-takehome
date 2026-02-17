@@ -43,5 +43,41 @@ variable "db_password" {
   description = "Database password"
   type        = string
   default = "changeme123!"
+  sensitive = true
 }
 
+variable "ecs_task_cpu" {
+  description = "CPU units for the ECS task"
+  type        = string
+  default     = "2048"
+}
+
+variable "ecs_task_memory" {
+  description = "Memory for the ECS task"
+  type        = string
+  default     = "4096"
+}
+
+variable "db_instance_class" {
+  description = "RDS instance type"
+  type        = string
+  default     = "db.t3.medium"
+}
+
+variable "db_allocated_storage" {
+  description = "Initial allocated storage for RDS (GB)"
+  type        = number
+  default     = 100
+}
+
+variable "multi_az" {
+  description = "Whether to enable Multi-AZ for RDS"
+  type        = bool
+  default     = false
+}
+
+variable "s3_force_destroy" {
+  description = "Allow bucket deletion even if it contains objects. Set to false for production."
+  type        = bool
+  default     = false 
+}
