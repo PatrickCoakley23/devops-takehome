@@ -41,6 +41,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "images" {
 
 
 # Archive images older than 30 days
+# Infrequent tiers use slower, cheaper storage infrastructure
 resource "aws_s3_bucket_lifecycle_configuration" "images" {
   bucket = aws_s3_bucket.images.id
 
