@@ -11,7 +11,7 @@ This document outlines the critical infrastructure improvements made to the ML c
 ### Security Issues
 
 1. **End-of-Life (EOL) Software** (`terraform/database.tf` + `terraform/main.tf`)
-   - **PostgresSQL v13.7** - Reached end-of-life in November 2025.
+   - **PostgreSQL v13.7** - Reached end-of-life in November 2025.
       - AWS standard support for 13.7 ends 28/02/2026 (Extra costs incurred for **Extended Support Fees**) 
    - **Terraform v1.0.0** - EOL in November 2021
    - **AWS Provider v4.x** - Active support ended May 2023 
