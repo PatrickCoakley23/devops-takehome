@@ -33,6 +33,16 @@ resource "aws_security_group_rule" "database_from_app" {
   description              = "PostgreSQL access from ECS tasks"
 }
 
+resource "aws_security_group_rule" "proxy_to_db_internal" {
+  type                     = "ingress"
+  from_port                = 5432
+  to_port                  = 5432
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.database.id
+  source_security_group_id = aws_security_group.database.id
+  description              = "Allow RDS Proxy to reach the RDS Instance"
+}
+
 # Create the Secret container
 resource "aws_secretsmanager_secret" "db_password" {
   name        = "${var.project_name}-db-password"
@@ -42,7 +52,75 @@ resource "aws_secretsmanager_secret" "db_password" {
 # Store the password from tfvars in the Secret
 resource "aws_secretsmanager_secret_version" "db_password" {
   secret_id     = aws_secretsmanager_secret.db_password.id
-  secret_string = var.db_password
+  secret_string = jsonencode({
+    # needed by RDS Proxy
+    username = var.db_username
+    password = var.db_password
+    port = 5432
+    engine = "postgres"
+    host = aws_db_instance.main.address
+  }) 
+}
+
+resource "aws_iam_role" "rds_proxy_role" {
+  name = "ml-classifier-rds-proxy-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "rds.amazonaws.com"
+        }
+      }
+    ]
+  })
+}
+
+resource "aws_iam_role_policy" "rds_proxy_policy" {
+  name = "ml-classifier-execution-secrets-policy"
+  role = aws_iam_role.rds_proxy_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = [aws_secretsmanager_secret.db_password.arn]
+      }
+    ]
+  })
+}
+
+resource "aws_db_proxy" "main" {
+  name = "${var.project_name}-proxy"
+  engine_family = "POSTGRESQL"
+  role_arn = aws_iam_role.rds_proxy_role.arn
+  vpc_subnet_ids = data.aws_subnets.private.ids
+  vpc_security_group_ids = [aws_security_group.database.id]
+  debug_logging  = false
+  idle_client_timeout    = 1800
+  require_tls            = true
+
+  auth {
+    auth_scheme = "SECRETS"
+    description = "RDS Proxy Auth"
+    iam_auth    = "DISABLED"
+    secret_arn  = aws_secretsmanager_secret.db_password.arn # The JSON secret we built
+  }
+}
+
+resource "aws_db_proxy_default_target_group" "main" {
+  db_proxy_name = aws_db_proxy.main.name
+}
+
+resource "aws_db_proxy_target" "main" {
+  db_instance_identifier = aws_db_instance.main.id
+  target_group_name = aws_db_proxy_default_target_group.main.name
+  db_proxy_name = aws_db_proxy.main.name
 }
 
 resource "aws_db_parameter_group" "postgres16" {
@@ -114,11 +192,11 @@ resource "aws_db_instance" "main" {
 
   # Creates a snapshot before deleting the database, ensuring data is not lost if the instance is accidentally deleted.
   skip_final_snapshot = false
-  final_snapshot_identifier = "ml-classifier-db-final-snapshot"
+  final_snapshot_identifier = "ml-classifier-db-final-snapshot-${formatdate("YYYYMMDD-hhmm", timestamp())}"
 
   # Automation: This tells Terraform to use RDS Blue/Green Deployment
   blue_green_update {
-    enabled = true
+    enabled = false
   }
 
   # Large DB migrations can sometimes exceed Terraform's default 20-minute limit
