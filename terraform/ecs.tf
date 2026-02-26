@@ -127,3 +127,49 @@ resource "aws_ecs_service" "app" {
 
 }
 
+resource "aws_appautoscaling_target" "ecs_service_desired_count" {
+  max_capacity       = var.ecs_autoscaling_max_capacity
+  min_capacity       = var.ecs_autoscaling_min_capacity
+  resource_id        = "service/${aws_ecs_cluster.main.name}/${aws_ecs_service.app.name}"
+  scalable_dimension = "ecs:service:DesiredCount"
+  service_namespace  = "ecs"
+
+  depends_on = [aws_ecs_service.app]
+}
+
+resource "aws_appautoscaling_policy" "ecs_cpu_target_tracking" {
+  name               = "ml-classifier-ecs-cpu-target-tracking"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.ecs_service_desired_count.resource_id
+  scalable_dimension = aws_appautoscaling_target.ecs_service_desired_count.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.ecs_service_desired_count.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageCPUUtilization"
+    }
+
+    target_value       = var.ecs_autoscaling_cpu_target
+    scale_in_cooldown  = var.ecs_autoscaling_scale_in_cooldown
+    scale_out_cooldown = var.ecs_autoscaling_scale_out_cooldown
+  }
+}
+
+resource "aws_appautoscaling_policy" "ecs_memory_target_tracking" {
+  name               = "ml-classifier-ecs-memory-target-tracking"
+  policy_type        = "TargetTrackingScaling"
+  resource_id        = aws_appautoscaling_target.ecs_service_desired_count.resource_id
+  scalable_dimension = aws_appautoscaling_target.ecs_service_desired_count.scalable_dimension
+  service_namespace  = aws_appautoscaling_target.ecs_service_desired_count.service_namespace
+
+  target_tracking_scaling_policy_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ECSServiceAverageMemoryUtilization"
+    }
+
+    target_value       = var.ecs_autoscaling_memory_target
+    scale_in_cooldown  = var.ecs_autoscaling_scale_in_cooldown
+    scale_out_cooldown = var.ecs_autoscaling_scale_out_cooldown
+  }
+}
+

@@ -58,6 +58,42 @@ variable "ecs_task_memory" {
   default     = "4096"
 }
 
+variable "ecs_autoscaling_min_capacity" {
+  description = "Minimum number of ECS tasks for Application Auto Scaling"
+  type        = number
+  default     = 2
+}
+
+variable "ecs_autoscaling_max_capacity" {
+  description = "Maximum number of ECS tasks for Application Auto Scaling"
+  type        = number
+  default     = 6
+}
+
+variable "ecs_autoscaling_cpu_target" {
+  description = "Target average CPU utilization percentage for ECS autoscaling"
+  type        = number
+  default     = 60
+}
+
+variable "ecs_autoscaling_memory_target" {
+  description = "Target average memory utilization percentage for ECS autoscaling"
+  type        = number
+  default     = 75
+}
+
+variable "ecs_autoscaling_scale_in_cooldown" {
+  description = "Cooldown period in seconds after scale in"
+  type        = number
+  default     = 180
+}
+
+variable "ecs_autoscaling_scale_out_cooldown" {
+  description = "Cooldown period in seconds after scale out"
+  type        = number
+  default     = 60
+}
+
 variable "db_instance_class" {
   description = "RDS instance type"
   type        = string

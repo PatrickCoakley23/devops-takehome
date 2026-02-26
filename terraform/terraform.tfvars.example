@@ -30,6 +30,14 @@ multi_az = true
 ecs_task_cpu    = "2048"
 ecs_task_memory = "4096"
 
+# ECS Application Auto Scaling
+ecs_autoscaling_min_capacity      = 2
+ecs_autoscaling_max_capacity      = 6
+ecs_autoscaling_cpu_target        = 60
+ecs_autoscaling_memory_target     = 75
+ecs_autoscaling_scale_in_cooldown = 180
+ecs_autoscaling_scale_out_cooldown = 60
+
 
 # S3 bucket settings
 
