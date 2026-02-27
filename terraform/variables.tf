@@ -27,6 +27,11 @@ variable "image_tag" {
   default     = "latest"
 }
 
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN used by the ALB HTTPS listener"
+  type        = string
+}
+
 variable "db_name" {
   description = "Database name"
   type        = string

@@ -69,7 +69,7 @@ data "aws_subnets" "public" {
 # Security group for the Load Balancer which is public-facing
 resource "aws_security_group" "alb" {
   name        = "ml-classifier-alb-sg"
-  description = "Security group to allow public HTTP access to the ALB"
+  description = "Security group to allow public HTTP/HTTPS access to the ALB"
   vpc_id      = data.aws_vpc.main.id
 
   ingress {
@@ -77,6 +77,13 @@ resource "aws_security_group" "alb" {
     to_port     = 80
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"] # Allow HTTP from anywhere
+  }
+
+  ingress {
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"] # Allow HTTPS from anywhere
   }
 
   egress {
@@ -163,6 +170,24 @@ resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.main.arn
   port              = "80"
   protocol          = "HTTP"
+
+  default_action {
+    type = "redirect"
+
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.main.arn
+  port              = "443"
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = var.acm_certificate_arn
 
   default_action {
     type             = "forward"

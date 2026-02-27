@@ -8,6 +8,7 @@ environment        = "production"
 project_name       = "ml-classifier"
 ecr_repository_url = "123456789012.dkr.ecr.us-east-1.amazonaws.com/ml-classifier"
 image_tag          = "v1.2.3"
+acm_certificate_arn = "arn:aws:acm:us-east-1:123456789012:certificate/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
 
 # Database credentials
 # WARNING: In production, use AWS Secrets Manager.
